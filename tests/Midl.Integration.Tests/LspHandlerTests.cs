@@ -1992,6 +1992,23 @@ public class LspHandlerTests
         Assert.Equal(0, diagArray.GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("midl-winmd:///C:/sdk/Test.winmd/Contoso", "C:/sdk/Test.winmd", "Contoso")]
+    [InlineData("midl-winmd:/C%3A/sdk/Test%20File.winmd/Contoso", "C:/sdk/Test File.winmd", "Contoso")]
+    [InlineData("midl-winmd:////home/user/Test.winmd/Contoso", "/home/user/Test.winmd", "Contoso")]
+    [InlineData("midl-winmd://///server/share/Test.winmd/Contoso", "//server/share/Test.winmd", "Contoso")]
+    public void WinMdVirtualDocument_ParsesRootedPaths(string uri, string expectedPath, string expectedNamespace)
+    {
+        var navigator = typeof(MidlLanguageServer).Assembly.GetType("Midl.Lsp.Handlers.WinMdNavigator");
+        var parse = navigator?.GetMethod("TryParseWinMdUri",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.NotNull(parse);
+        object?[] args = [uri, null, null];
+        Assert.True((bool)parse.Invoke(null, args)!);
+        Assert.Equal(expectedPath, args[1]);
+        Assert.Equal(expectedNamespace, args[2]);
+    }
+
     private static void WriteJsonRpcMessage(MemoryStream stream, string json)
     {
         var body = System.Text.Encoding.UTF8.GetBytes(json);

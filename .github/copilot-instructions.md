@@ -18,7 +18,7 @@ tests/e2e-custom-marshal/comprehensive/build-and-test.ps1   # In-proc (89 tests)
 tests/e2e-custom-marshal/outofproc/build-and-test.ps1       # Cross-process (108 tests)
 ```
 
-The VS extension must be built with MSBuild from VS, not `dotnet build`.
+The VS extension can be built with `dotnet build` using its project file.
 
 ## Architecture
 

@@ -37,7 +37,7 @@ public sealed partial class MidlLanguageServer
     /// </summary>
     private bool _reportSystemImportDiagnostics;
     private bool _flatSdkTypeCompletions;
-    private bool _clientSupportsMarkdown = true; // VS Code sends markdown; VS sends plaintext only
+    private bool _clientSupportsMarkdown = true;
     private ProjectFile? _projectFile;
     private string? _workspaceRoot;
 
@@ -122,7 +122,7 @@ public sealed partial class MidlLanguageServer
 
 
         // Block analysis-heavy textDocument requests for decompiled WinMD documents.
-        // Allow through: semantic tokens, hover, document symbols, folding, open/change/close.
+        // Allow through: semantic tokens, hover, definition, document symbols, folding, open/change/close.
         if (method.StartsWith("textDocument/"))
         {
             var docUri = @params?.TryGetProperty("textDocument", out var td) == true
@@ -131,7 +131,7 @@ public sealed partial class MidlLanguageServer
             if (docUri != null && docUri.StartsWith("midl-winmd:", StringComparison.OrdinalIgnoreCase))
             {
                 bool allowed = method is "textDocument/didOpen" or "textDocument/didChange" or "textDocument/didClose"
-                    or "textDocument/semanticTokens/full" or "textDocument/hover"
+                    or "textDocument/semanticTokens/full" or "textDocument/hover" or "textDocument/definition"
                     or "textDocument/documentSymbol" or "textDocument/foldingRange";
                 if (!allowed)
                 {
@@ -241,6 +241,10 @@ public sealed partial class MidlLanguageServer
             case "midl/decompileDefinition":
                 var decompResult = HandleDecompileDefinition(@params);
                 await _writer.SendResponseAsync(id, decompResult);
+                break;
+
+            case "workspace/textDocumentContent":
+                await _writer.SendResponseAsync(id, HandleTextDocumentContent(@params));
                 break;
 
             case "midl/classDiagram":
@@ -816,6 +820,10 @@ public sealed partial class MidlLanguageServer
                     ["workspaceFolders"] = new Dictionary<string, object?>
                     {
                         ["supported"] = true,
+                    },
+                    ["textDocumentContent"] = new Dictionary<string, object?>
+                    {
+                        ["schemes"] = new[] { "midl-winmd" },
                     },
                 }
             },

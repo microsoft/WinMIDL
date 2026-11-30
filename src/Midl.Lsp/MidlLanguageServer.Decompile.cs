@@ -4,6 +4,7 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
+using Midl.Lsp.Handlers;
 
 namespace Midl.Lsp;
 
@@ -83,5 +84,25 @@ public sealed partial class MidlLanguageServer
         catch { }
 
         return null;
+    }
+
+    private object HandleTextDocumentContent(JsonElement? @params)
+    {
+        if (@params is null)
+            throw new ArgumentException("A WinMD document URI is required.", nameof(@params));
+
+        string? uri = @params.Value.TryGetProperty("uri", out var uriProp) ? uriProp.GetString() : null;
+        if (string.IsNullOrEmpty(uri) || !uri.StartsWith("midl-winmd:", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Expected a midl-winmd document URI.", nameof(@params));
+
+        if (!WinMdNavigator.TryParseWinMdUri(uri, out var winmdPath, out var nsFilter))
+            throw new ArgumentException("The URI must contain a .winmd path.", nameof(@params));
+
+        Midl.CodeGen.Decompiler.WinMdDecompiler decompiler = new();
+        string decompiled = decompiler.Decompile(winmdPath, nsFilter);
+        return new Dictionary<string, object?>
+        {
+            ["text"] = decompiled,
+        };
     }
 }

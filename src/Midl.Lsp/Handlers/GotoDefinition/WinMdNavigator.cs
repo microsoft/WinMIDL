@@ -118,24 +118,13 @@ internal static class WinMdNavigator
 
         string name = token.Text;
 
-        // Extract WinMD path and current namespace from URI
-        // VS Code may normalize midl-winmd:///C:/... to midl-winmd:/C%3A/... 
-        var uriPath = uri;
-        var schemeEnd = uriPath.IndexOf("midl-winmd:", StringComparison.OrdinalIgnoreCase);
-        if (schemeEnd < 0) return null;
-        uriPath = uriPath[(schemeEnd + "midl-winmd:".Length)..].TrimStart('/');
-        uriPath = Uri.UnescapeDataString(uriPath);
-        var winmdIdx = uriPath.IndexOf(".winmd", StringComparison.OrdinalIgnoreCase);
-        if (winmdIdx < 0) return null;
-        var winmdPath = uriPath[..(winmdIdx + 6)];
+        if (!TryParseWinMdUri(uri, out var winmdPath, out var currentNs))
+            return null;
         if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
             winmdPath = winmdPath.Replace('/', '\\');
         if (!File.Exists(winmdPath)) return null;
 
-        // Current namespace from URI path (after .winmd/)
-        string? currentNs = null;
-        if (uriPath.Length > winmdIdx + 7)
-            currentNs = uriPath[(winmdIdx + 7)..].Replace('/', '.');
+        currentNs = currentNs?.Replace('/', '.');
 
         // Build search candidates: FQN, currentNs.shortName, shortName
         var fqn = SymbolResolver.ExtractFullQualifiedNameAtCursor(sourceText, tokenOffset, name);
@@ -229,6 +218,34 @@ internal static class WinMdNavigator
         catch { }
 
         return null;
+    }
+
+    internal static bool TryParseWinMdUri(string uri, out string winmdPath, out string? ns)
+    {
+        winmdPath = string.Empty;
+        ns = null;
+        const string prefix = "midl-winmd:";
+        if (!uri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var uriPath = uri[prefix.Length..];
+        bool hasPrefix = uriPath.StartsWith("///", StringComparison.Ordinal);
+        if (hasPrefix)
+            uriPath = uriPath[3..];
+        uriPath = Uri.UnescapeDataString(uriPath);
+        // VS Code may normalize a Windows path to midl-winmd:/C%3A/...
+        if (!hasPrefix && uriPath.Length >= 3 && uriPath[0] == '/' &&
+            char.IsAsciiLetter(uriPath[1]) && uriPath[2] == ':')
+            uriPath = uriPath[1..];
+
+        int winmdIdx = uriPath.IndexOf(".winmd", StringComparison.OrdinalIgnoreCase);
+        if (winmdIdx < 0)
+            return false;
+        winmdPath = uriPath[..(winmdIdx + 6)];
+        var remainder = uriPath[(winmdIdx + 6)..];
+        if (remainder.StartsWith('/') && remainder.Length > 1)
+            ns = remainder[1..];
+        return true;
     }
 
     /// <summary>

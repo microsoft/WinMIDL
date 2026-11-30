@@ -60,6 +60,21 @@ public class DiagnosticPublisherPositionTests
     }
 
     [Fact]
+    public async Task Squiggle_MissingClosingBraceAtEndOfFile_IsPublished()
+    {
+        var source = "namespace N {\n    runtimeclass Incomplete {\n        void M();\n";
+        var compilation = CompilationHelper.Compile(source, mode: CompilationMode.Strict);
+        var eofDiagnostics = compilation.Diagnostics.Where(d => d.Position == source.Length).ToArray();
+        Assert.NotEmpty(eofDiagnostics);
+
+        var docs = await CapturePublishedDiagnostics("file:///c%3A/test.idl", source, compilation.Diagnostics);
+        var publishedCodes = docs[0].RootElement.GetProperty("params").GetProperty("diagnostics")
+            .EnumerateArray().Select(d => d.GetProperty("code").GetString()).ToArray();
+
+        Assert.Contains(eofDiagnostics[0].Code, publishedCodes);
+    }
+
+    [Fact]
     public async Task Squiggle_WithIfdef_PointsToCorrectColumn()
     {
         var source = "namespace N {\n#ifdef NOPE\n    stuff\n#endif\n    runtimeclass Widget;\n}";

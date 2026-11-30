@@ -11,7 +11,6 @@ Automates the full WinMIDL release pipeline. When invoked, performs all steps se
 - Must be run from the repo root (`E:\midl` or equivalent)
 - `dotnet` must be on PATH
 - `pwsh` (PowerShell 7+) must be available for packaging scripts
-- For VS extension: MSBuild must be available (via Visual Studio)
 
 ## Steps
 

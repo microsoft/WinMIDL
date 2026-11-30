@@ -67,16 +67,8 @@ public static class HoverHandler
 
         // For decompiled WinMD views, extract the WinMD path from the URI for Learn links
         string? decompileWinMdPath = null;
-        if (uri.StartsWith("midl-winmd:", StringComparison.OrdinalIgnoreCase))
-        {
-            // URI format: midl-winmd:///path/to/file.winmd/Namespace.Name
-            var pathPart = uri.IndexOf("midl-winmd:", StringComparison.OrdinalIgnoreCase);
-            var rawPath = uri[(pathPart + "midl-winmd:".Length)..].TrimStart('/');
-            rawPath = Uri.UnescapeDataString(rawPath);
-            var winmdIdx = rawPath.IndexOf(".winmd", StringComparison.OrdinalIgnoreCase);
-            if (winmdIdx >= 0)
-                decompileWinMdPath = rawPath[..(winmdIdx + 6)];
-        }
+        if (WinMdNavigator.TryParseWinMdUri(uri, out var winmdPath, out _))
+            decompileWinMdPath = winmdPath;
 
         var lineStarts = PositionHelper.BuildLineStarts(text);
         int offset = PositionHelper.LineCharToOffset(lineStarts, line, character);
